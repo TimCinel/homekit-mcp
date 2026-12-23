@@ -52,6 +52,7 @@ claude mcp add --transport http homekit http://localhost:8080/mcp
 | `accessory_on` | Turn on an accessory (lights, switches) or open covers | `accessory_name` |
 | `accessory_off` | Turn off an accessory (lights, switches) or close covers | `accessory_name` |
 | `accessory_toggle` | Toggle an accessory between on/off or open/close | `accessory_name` |
+| `set_light_color` | Set light color by hue/saturation (optional brightness); use `accessory_name="all"` for every color-capable light. Purple = hue 270, saturation 100 | `accessory_name`, `hue` (0-360), `saturation` (0-100), optional `brightness` (0-100) |
 
 ## Available CLI Tools
 

@@ -150,6 +150,16 @@ def build_parser() -> argparse.ArgumentParser:
         parser_for_command = subparsers.add_parser(command_name, help=help_text)
         parser_for_command.add_argument("accessory_name")
 
+    color = subparsers.add_parser(
+        "color",
+        help="Set a light's color. Use accessory name 'all' for every color-capable light. "
+        "Purple is: color all 270 100",
+    )
+    color.add_argument("accessory_name")
+    color.add_argument("hue", type=float, help="Hue in degrees, 0-360 (purple ≈ 270)")
+    color.add_argument("saturation", type=float, help="Saturation 0-100 (100 = vivid)")
+    color.add_argument("--brightness", type=float, default=None, help="Optional brightness 0-100")
+
     call = subparsers.add_parser("call", help="Call any tool with key=value arguments.")
     call.add_argument("tool_name")
     call.add_argument("params", nargs="*")
@@ -201,6 +211,15 @@ def main() -> None:
         payload = call_tool(args.server, "accessory_off", {"accessory_name": args.accessory_name})
     elif args.command == "toggle":
         payload = call_tool(args.server, "accessory_toggle", {"accessory_name": args.accessory_name})
+    elif args.command == "color":
+        arguments = {
+            "accessory_name": args.accessory_name,
+            "hue": args.hue,
+            "saturation": args.saturation,
+        }
+        if args.brightness is not None:
+            arguments["brightness"] = args.brightness
+        payload = call_tool(args.server, "set_light_color", arguments)
     elif args.command == "call":
         payload = call_tool(args.server, args.tool_name, parse_key_values(args.params))
     else:

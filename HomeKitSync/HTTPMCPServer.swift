@@ -113,7 +113,15 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         }
         
         let method = components[0]
-        let path = components[1]
+        // Normalize the path: strip any query string and trailing slashes so
+        // clients that normalize the URL (e.g. append "/") still route correctly.
+        var path = components[1]
+        if let queryRange = path.range(of: "?") {
+            path = String(path[..<queryRange.lowerBound])
+        }
+        while path.count > 1 && path.hasSuffix("/") {
+            path.removeLast()
+        }
         
         print("📥 [HTTP] \(method) \(path)")
         
@@ -499,6 +507,33 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
                     ],
                     "required": ["accessory_name"]
                 ]
+            ],
+            [
+                "name": "set_light_color",
+                "description": "Set the color of a light, or of every color-capable light with "
+                    + "accessory_name=\"all\". Purple is hue 270, saturation 100.",
+                "inputSchema": [
+                    "type": "object",
+                    "properties": [
+                        "accessory_name": [
+                            "type": "string",
+                            "description": "Name of the light, or \"all\" for all color-capable lights"
+                        ],
+                        "hue": [
+                            "type": "number",
+                            "description": "Hue in degrees, 0-360 (purple ≈ 270)"
+                        ],
+                        "saturation": [
+                            "type": "number",
+                            "description": "Saturation 0-100 (100 = fully vivid)"
+                        ],
+                        "brightness": [
+                            "type": "number",
+                            "description": "Optional brightness 0-100"
+                        ]
+                    ],
+                    "required": ["accessory_name", "hue", "saturation"]
+                ]
             ]
         ]
         
@@ -539,6 +574,8 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
             return handleAccessoryOff(request, arguments: arguments)
         case "accessory_toggle":
             return handleAccessoryToggle(request, arguments: arguments)
+        case "set_light_color":
+            return handleSetLightColor(request, arguments: arguments)
         default:
             return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
                               error: MCPError(code: -32601, message: "Tool not found"))
@@ -575,7 +612,8 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
                            let uuid = acc["uuid"] as! String
                            let firmware = acc["firmware"] as! String
                            let serialNumber = acc["serial_number"] as! String
-                           return "• \(name) (\(category)) - Room: \(room), UUID: \(uuid), FW: \(firmware), S/N: \(serialNumber)"
+                           return "• \(name) (\(category)) - Room: \(room), "
+                               + "UUID: \(uuid), FW: \(firmware), S/N: \(serialNumber)"
                        }.joined(separator: "\n")
             ]
         ]
@@ -594,13 +632,10 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
     
     private func getAccessoryFirmware(_ accessory: HMAccessory) -> String {
         // Look for firmware version in accessory information service
-        for service in accessory.services {
-            if service.serviceType == HMServiceTypeAccessoryInformation {
-                for characteristic in service.characteristics {
-                    if characteristic.characteristicType == HMCharacteristicTypeFirmwareVersion {
-                        return characteristic.value as? String ?? "Unknown"
-                    }
-                }
+        for service in accessory.services where service.serviceType == HMServiceTypeAccessoryInformation {
+            for characteristic in service.characteristics
+                where characteristic.characteristicType == HMCharacteristicTypeFirmwareVersion {
+                return characteristic.value as? String ?? "Unknown"
             }
         }
         return "Unknown"
@@ -608,13 +643,10 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
     
     private func getAccessorySerialNumber(_ accessory: HMAccessory) -> String {
         // Look for serial number in accessory information service
-        for service in accessory.services {
-            if service.serviceType == HMServiceTypeAccessoryInformation {
-                for characteristic in service.characteristics {
-                    if characteristic.characteristicType == HMCharacteristicTypeSerialNumber {
-                        return characteristic.value as? String ?? "Unknown"
-                    }
-                }
+        for service in accessory.services where service.serviceType == HMServiceTypeAccessoryInformation {
+            for characteristic in service.characteristics
+                where characteristic.characteristicType == HMCharacteristicTypeSerialNumber {
+                return characteristic.value as? String ?? "Unknown"
             }
         }
         return "Unknown"
@@ -845,7 +877,8 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         guard let accessoryName = arguments["accessory_name"] as? String,
               let roomName = arguments["room_name"] as? String else {
             return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                              error: MCPError(code: -32602, message: "Missing 'accessory_name' or 'room_name' parameter"))
+                              error: MCPError(code: -32602,
+                                             message: "Missing 'accessory_name' or 'room_name' parameter"))
         }
         
         // Find accessory by name
@@ -853,7 +886,9 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         var foundHome: HMHome?
         
         for home in homeManager.homes {
-            if let accessory = home.accessories.first(where: { $0.name.lowercased().contains(accessoryName.lowercased()) }) {
+            if let accessory = home.accessories.first(where: {
+                $0.name.lowercased().contains(accessoryName.lowercased())
+            }) {
                 foundAccessory = accessory
                 foundHome = home
                 break
@@ -930,14 +965,17 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         guard let accessoryName = arguments["accessory_name"] as? String,
               let newName = arguments["new_name"] as? String else {
             return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                              error: MCPError(code: -32602, message: "Missing 'accessory_name' or 'new_name' parameter"))
+                              error: MCPError(code: -32602,
+                                             message: "Missing 'accessory_name' or 'new_name' parameter"))
         }
         
         // Find accessory by name
         var foundAccessory: HMAccessory?
         
         for home in homeManager.homes {
-            if let accessory = home.accessories.first(where: { $0.name.lowercased().contains(accessoryName.lowercased()) }) {
+            if let accessory = home.accessories.first(where: {
+                $0.name.lowercased().contains(accessoryName.lowercased())
+            }) {
                 foundAccessory = accessory
                 break
             }
@@ -1098,7 +1136,8 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
                           let firmware = acc["firmware"] as! String
                           let serialNumber = acc["serial_number"] as! String
                           let status = reachable ? "🟢" : "🔴"
-                          return "• \(name) (\(category)) \(status) - UUID: \(uuid), FW: \(firmware), S/N: \(serialNumber)"
+                          return "• \(name) (\(category)) \(status) - "
+                              + "UUID: \(uuid), FW: \(firmware), S/N: \(serialNumber)"
                       }.joined(separator: "\n")
             ]
         ]
@@ -1149,7 +1188,9 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         var foundAccessory: HMAccessory?
         
         for home in homeManager.homes {
-            if let accessory = home.accessories.first(where: { $0.name.lowercased().contains(accessoryName.lowercased()) }) {
+            if let accessory = home.accessories.first(where: {
+                $0.name.lowercased().contains(accessoryName.lowercased())
+            }) {
                 foundAccessory = accessory
                 break
             }
@@ -1209,7 +1250,9 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         
         guard !controllableCharacteristics.isEmpty else {
             return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                              error: MCPError(code: -32603, message: "Accessory '\(accessory.name)' has no controllable characteristics"))
+                              error: MCPError(code: -32603,
+                                             message: "Accessory '\(accessory.name)' has no "
+                                                 + "controllable characteristics"))
         }
         
         let characteristic = controllableCharacteristics[0]
@@ -1241,7 +1284,8 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
             // For toggle, we need to read current state first
             guard let currentValue = characteristic.value else {
                 return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                                  error: MCPError(code: -32603, message: "Cannot read current state of '\(accessory.name)'"))
+                                  error: MCPError(code: -32603,
+                                                 message: "Cannot read current state of '\(accessory.name)'"))
             }
             
             switch characteristicType {
@@ -1260,11 +1304,15 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
                 actionDescription = currentDoor == HMCharacteristicValueDoorState.closed.rawValue ? "open" : "close"
             default:
                 return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                                  error: MCPError(code: -32603, message: "Cannot toggle '\(accessory.name)' - unknown characteristic type"))
+                                  error: MCPError(code: -32603,
+                                                 message: "Cannot toggle '\(accessory.name)' - "
+                                                     + "unknown characteristic type"))
             }
         default:
             return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
-                              error: MCPError(code: -32603, message: "Invalid action for '\(accessory.name)' - unsupported characteristic type"))
+                              error: MCPError(code: -32603,
+                                             message: "Invalid action for '\(accessory.name)' - "
+                                                 + "unsupported characteristic type"))
         }
         
         // Execute the control action
@@ -1301,10 +1349,152 @@ class HTTPMCPServer: NSObject, HMHomeManagerDelegate {
         }
         
         let content = [["type": "text", "text": controlResult]]
-        return MCPResponse(jsonrpc: "2.0", id: request.id, 
+        return MCPResponse(jsonrpc: "2.0", id: request.id,
                           result: ["content": AnyEncodable(content)], error: nil)
     }
-    
+
+    private func numberValue(_ any: Any?) -> Double? {
+        if let doubleVal = any as? Double { return doubleVal }
+        if let intVal = any as? Int { return Double(intVal) }
+        if let num = any as? NSNumber { return num.doubleValue }
+        if let str = any as? String { return Double(str) }
+        return nil
+    }
+
+    private struct ColorCharacteristics {
+        let hue: HMCharacteristic
+        let saturation: HMCharacteristic
+        let brightness: HMCharacteristic?
+        let power: HMCharacteristic?
+    }
+
+    /// Returns the color characteristics of a color-capable light, or nil if the
+    /// accessory cannot do color.
+    private func colorCharacteristics(for accessory: HMAccessory) -> ColorCharacteristics? {
+        for service in accessory.services {
+            let hueChar = service.characteristics.first(where: {
+                $0.characteristicType == HMCharacteristicTypeHue
+            })
+            let satChar = service.characteristics.first(where: {
+                $0.characteristicType == HMCharacteristicTypeSaturation
+            })
+            if let hueChar, let satChar {
+                let brightChar = service.characteristics.first(where: {
+                    $0.characteristicType == HMCharacteristicTypeBrightness
+                })
+                let powerChar = service.characteristics.first(where: {
+                    $0.characteristicType == HMCharacteristicTypePowerState
+                })
+                return ColorCharacteristics(hue: hueChar, saturation: satChar,
+                                            brightness: brightChar, power: powerChar)
+            }
+        }
+        return nil
+    }
+
+    private func writeCharacteristic(_ characteristic: HMCharacteristic, value: Any) -> String? {
+        let group = DispatchGroup()
+        var writeError: String?
+        group.enter()
+        characteristic.writeValue(value) { error in
+            writeError = error?.localizedDescription
+            group.leave()
+        }
+        let result = group.wait(timeout: .now() + 5.0)
+        if result == .timedOut {
+            return "timed out after 5 seconds"
+        }
+        return writeError
+    }
+
+    private func handleSetLightColor(_ request: MCPRequest, arguments: [String: Any]) -> MCPResponse {
+        guard let accessoryName = arguments["accessory_name"] as? String,
+              let hue = numberValue(arguments["hue"]),
+              let saturation = numberValue(arguments["saturation"]) else {
+            return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
+                              error: MCPError(code: -32602,
+                                             message: "Missing or invalid 'accessory_name', 'hue' (0-360), "
+                                                 + "or 'saturation' (0-100) parameter"))
+        }
+        let brightness = arguments["brightness"].flatMap { numberValue($0) }
+        guard (0...360).contains(hue),
+              (0...100).contains(saturation),
+              brightness.map({ (0...100).contains($0) }) ?? true else {
+            return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
+                              error: MCPError(code: -32602,
+                                             message: "hue must be 0-360; saturation and brightness must be 0-100"))
+        }
+
+        // Collect target accessories
+        var targets: [HMAccessory] = []
+        for home in homeManager.homes {
+            for accessory in home.accessories {
+                if accessoryName.lowercased() == "all" {
+                    if colorCharacteristics(for: accessory) != nil {
+                        targets.append(accessory)
+                    }
+                } else if accessory.name.lowercased().contains(accessoryName.lowercased()) {
+                    targets.append(accessory)
+                }
+            }
+        }
+
+        guard !targets.isEmpty else {
+            let scope = accessoryName.lowercased() == "all"
+                ? "no color-capable lights found"
+                : "accessory '\(accessoryName)' not found"
+            return MCPResponse(jsonrpc: "2.0", id: request.id, result: nil,
+                              error: MCPError(code: -32603, message: scope))
+        }
+
+        var results: [[String: Any]] = []
+        var lines: [String] = []
+        for accessory in targets {
+            guard let color = colorCharacteristics(for: accessory) else {
+                let msg = "⚠️ '\(accessory.name)' has no color control"
+                lines.append(msg)
+                results.append(["name": accessory.name, "ok": false, "message": msg])
+                continue
+            }
+            var failures: [String] = []
+            if let err = writeCharacteristic(color.hue, value: hue) {
+                failures.append("hue: \(err)")
+            }
+            if let err = writeCharacteristic(color.saturation, value: saturation) {
+                failures.append("saturation: \(err)")
+            }
+            if let brightness, let brightChar = color.brightness {
+                if let err = writeCharacteristic(brightChar, value: brightness) {
+                    failures.append("brightness: \(err)")
+                }
+            }
+            // Make sure the light is on so the color is visible
+            if let powerChar = color.power {
+                _ = writeCharacteristic(powerChar, value: true)
+            }
+            if failures.isEmpty {
+                let msg = "✅ '\(accessory.name)' set to hue \(hue), saturation \(saturation)"
+                    + (brightness.map { ", brightness \($0)" } ?? "")
+                lines.append(msg)
+                results.append(["name": accessory.name, "ok": true, "hue": hue, "saturation": saturation])
+            } else {
+                let msg = "❌ '\(accessory.name)': \(failures.joined(separator: "; "))"
+                lines.append(msg)
+                results.append(["name": accessory.name, "ok": false, "message": msg])
+            }
+        }
+
+        let okCount = results.filter { ($0["ok"] as? Bool) == true }.count
+        let summary = "🎨 Set \(okCount)/\(targets.count) light(s) to hue \(hue), saturation \(saturation)"
+            + (brightness.map { ", brightness \($0)" } ?? "") + ":\n" + lines.joined(separator: "\n")
+        let content = [["type": "text", "text": summary]]
+        return MCPResponse(jsonrpc: "2.0", id: request.id,
+                          result: [
+                            "content": AnyEncodable(content),
+                            "_meta": AnyEncodable(["results": results])
+                          ], error: nil)
+    }
+
     private func sendSSEEvent(connection: NWConnection, event: String, data: [String: Any]) {
         do {
             let jsonData = try JSONSerialization.data(withJSONObject: data)

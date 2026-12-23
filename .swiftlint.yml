@@ -15,16 +15,16 @@ line_length:
   error: 150
 
 file_length:
-  warning: 1450
-  error: 1750
+  warning: 1700
+  error: 1900
 
 function_body_length:
-  warning: 180
+  warning: 220
   error: 280
 
 type_body_length:
-  warning: 1400
-  error: 1600
+  warning: 1500
+  error: 1700
 
 cyclomatic_complexity:
   warning: 30

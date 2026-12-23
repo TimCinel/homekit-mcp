@@ -12,7 +12,6 @@
 		D12345678901234567890147 /* HTTPMCPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12345678901234567890148 /* HTTPMCPServer.swift */; };
 		D12345678901234567890149 /* HTTPMCPServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12345678901234567890150 /* HTTPMCPServerTests.swift */; };
 		D12345678901234567890151 /* HomeKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12345678901234567890152 /* HomeKitManager.swift */; };
-		D12345678901234567890164 /* CITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12345678901234567890165 /* CITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,7 +34,6 @@
 		D12345678901234567890150 /* HTTPMCPServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPMCPServerTests.swift; sourceTree = "<group>"; };
 		D12345678901234567890152 /* HomeKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeKitManager.swift; sourceTree = "<group>"; };
 		D12345678901234567890153 /* HomeKitSyncTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HomeKitSyncTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		D12345678901234567890165 /* CITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -91,7 +89,6 @@
 			isa = PBXGroup;
 			children = (
 				D12345678901234567890150 /* HTTPMCPServerTests.swift */,
-				D12345678901234567890165 /* CITests.swift */,
 			);
 			path = HomeKitSyncTests;
 			sourceTree = "<group>";
@@ -206,7 +203,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				D12345678901234567890149 /* HTTPMCPServerTests.swift in Sources */,
-				D12345678901234567890164 /* CITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
